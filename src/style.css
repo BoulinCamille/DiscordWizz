@@ -1,0 +1,23 @@
+#app-mount {
+  --wizz-amp: 8px;
+}
+#app-mount.wizz-weak { --wizz-amp: 4px; }
+#app-mount.wizz-medium { --wizz-amp: 8px; }
+#app-mount.wizz-strong { --wizz-amp: 16px; }
+
+@keyframes wizz-shake {
+  0%, 100% { transform: translate(0, 0); }
+  10% { transform: translate(calc(var(--wizz-amp) * -1), calc(var(--wizz-amp) * 0.5)); }
+  20% { transform: translate(var(--wizz-amp), calc(var(--wizz-amp) * -0.5)); }
+  30% { transform: translate(calc(var(--wizz-amp) * -1), calc(var(--wizz-amp) * -0.75)); }
+  40% { transform: translate(var(--wizz-amp), calc(var(--wizz-amp) * 0.75)); }
+  50% { transform: translate(calc(var(--wizz-amp) * -0.75), var(--wizz-amp)); }
+  60% { transform: translate(calc(var(--wizz-amp) * 0.75), calc(var(--wizz-amp) * -1)); }
+  70% { transform: translate(calc(var(--wizz-amp) * -0.5), calc(var(--wizz-amp) * 0.5)); }
+  80% { transform: translate(calc(var(--wizz-amp) * 0.5), calc(var(--wizz-amp) * -0.5)); }
+  90% { transform: translate(calc(var(--wizz-amp) * -0.25), calc(var(--wizz-amp) * 0.25)); }
+}
+
+#app-mount.wizz-shake {
+  animation: wizz-shake 0.8s linear 1;
+}

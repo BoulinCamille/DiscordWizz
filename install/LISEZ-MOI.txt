@@ -1,0 +1,55 @@
+WIZZ - installation facile
+==========================
+
+Wizz est un plugin BetterDiscord : quand un contact t'envoie [WIZZ] en message
+prive, Discord tremble et un son est joue.
+
+1) Installe BetterDiscord
+   Telecharge l'installateur sur le site officiel, et uniquement la :
+   https://betterdiscord.app
+   Ferme Discord pendant l'installation de BetterDiscord, puis relance-le une fois.
+
+2) Dezippe l'archive Wizz-installateur.zip
+   Dezippe TOUT le contenu dans un dossier : le script doit rester a cote de
+   Wizz.plugin.js.
+
+3) Double-clique sur le script de ton systeme
+   - Windows : install-windows.bat
+   - macOS   : install-mac.command
+   Le script copie Wizz.plugin.js dans le dossier des plugins de BetterDiscord.
+   Il ne modifie ni ne supprime rien d'autre. Si BetterDiscord n'est pas
+   installe, il te le dit et ne copie rien.
+
+4) Active Wizz
+   Recharge Discord (Ctrl+R sous Windows, Cmd+R sous Mac), puis va dans
+   Reglages utilisateur > Plugins et active Wizz.
+
+Si ca bloque
+------------
+Windows - SmartScreen
+  Si Windows affiche "Windows a protege votre PC", clique sur
+  "Informations complementaires", puis sur "Executer quand meme".
+  (Le fichier .bat est un simple texte : tu peux l'ouvrir avec le Bloc-notes
+  pour verifier ce qu'il fait.)
+
+macOS - Gatekeeper
+  Si le Mac refuse d'ouvrir le script : clic droit sur install-mac.command,
+  puis Ouvrir, puis Ouvrir a nouveau dans la fenetre qui s'affiche.
+  Si le fichier n'est pas executable apres le dezippage (message "permission
+  refusee" ou il s'ouvre dans un editeur), ouvre le Terminal et tape, en
+  remplacant le chemin par celui du fichier (tu peux glisser le fichier dans
+  la fenetre du Terminal) :
+    chmod +x <fichier>
+    xattr -d com.apple.quarantine <fichier>
+  puis double-clique de nouveau, ou lance-le depuis le Terminal.
+
+macOS - l'installateur BetterDiscord v2 affiche "Not Found" pour Discord
+  Voir la section "Depannage macOS" du fichier README.md du projet
+  (pistes sans garantie : lancer Discord une fois avant, verifier
+  /Applications/Discord.app/Contents/Resources/app.asar, utiliser Browse,
+  acces complet au disque, ou installateur v1.3.0).
+
+Installation manuelle (alternative)
+  Copie Wizz.plugin.js dans :
+    Windows : %appdata%\BetterDiscord\plugins
+    macOS   : ~/Library/Application Support/BetterDiscord/plugins

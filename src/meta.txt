@@ -1,0 +1,6 @@
+/**
+ * @name Wizz
+ * @author Wizz
+ * @description Effet wizz façon MSN : fait trembler la fenêtre Discord.
+ * @version 0.1.0
+ */
