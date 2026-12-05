@@ -230,6 +230,8 @@ function New-Disc($c, [string]$ver, [string]$mode) {
 function Add-BdData($c, [hashtable]$o = @{}) {
     $bd = Join-Path $c.App 'BetterDiscord'
     New-Item -ItemType Directory -Path (Join-Path $bd 'data\stable'), (Join-Path $bd 'plugins'), (Join-Path $bd 'themes') -Force | Out-Null
+    # Structure REELLE : BetterDiscord cree lui-meme data\canary, data\ptb, data\development (vides) pour tous les canaux.
+    foreach ($ch in @('canary', 'ptb', 'development')) { New-Item -ItemType Directory -Path (Join-Path $bd ('data\' + $ch)) -Force | Out-Null }
     Write-F (Join-Path $bd 'data\betterdiscord.asar') 'bd-asar-content'
     foreach ($n in @('settings', 'themes', 'misc', 'webpack', 'addon-store')) { Write-F (Join-Path $bd ('data\stable\' + $n + '.json')) '{}' }
     $state = '{"Wizz":true}'
@@ -867,7 +869,7 @@ Run-Section 'k' 4 {
 }
 
 # ---- n) autres injections / utilisations de BetterDiscord : betterdiscord.asar CONSERVE ----
-Run-Section 'n' 10 {
+Run-Section 'n' 15 {
     # n1 : injection de l'installateur officiel (desktop_core) EN PLUS de la notre
     $c = New-Case 'n1-official'
     $res = New-Disc $c '1.0.9' 'injected'
@@ -953,6 +955,70 @@ Run-Section 'n' 10 {
     Check 'n) DiscordPTB (desktop_core) et DiscordDevelopment (resources\app) : code 2, les deux nommes, betterdiscord.asar conserve' {
         ($r.Code -eq 2) -and ($r.Out -match 'DiscordPTB') -and ($r.Out -match 'DiscordDevelopment') -and ((Hash-Of (Join-Path $bd 'data\betterdiscord.asar')) -eq $hAsar)
     } { 'code=' + $r.Code + ' ' + $r.Out }
+
+    # n7 (a) : structure REELLE, dossiers de canal vides (canary, ptb, development) : aucune detection, desinstallation complete
+    $c = New-Case 'n7-empty-channels'
+    $res = New-Disc $c '1.0.9' 'injected'
+    $bd = Add-BdData $c
+    $hSet = (Hash-Of (Join-Path $bd 'data\stable\settings.json')) + (Hash-Of (Join-Path $bd 'data\stable\misc.json'))
+    $rp = Invoke-Uninstall $c @{} @('-PlanOnly')
+    Check 'n) dossiers de canal vides (canary, ptb, development) : -PlanOnly donne PLAN-OTHERUSE=0, message "aucune detectee"' {
+        ($rp.Code -eq 0) -and ($rp.Out -match 'PLAN-OTHERUSE=0') -and ($rp.Out -match 'aucune detectee') -and ($rp.Out -notmatch 'utilisations de BetterDiscord detectees') -and ($rp.Out -notmatch 'autre canal')
+    } { 'code=' + $rp.Code + ' ' + $rp.Out }
+    $r = Invoke-Uninstall $c
+    Check 'n) dossiers de canal vides : desinstallation complete code 0, betterdiscord.asar supprime, data\stable conserve (memes SHA256), pas de "reste a faire"' {
+        ($r.Code -eq 0) -and ($r.Out -notmatch 'reste a faire a la main') -and (-not (Test-Path (Join-Path $bd 'data\betterdiscord.asar'))) -and (((Hash-Of (Join-Path $bd 'data\stable\settings.json')) + (Hash-Of (Join-Path $bd 'data\stable\misc.json'))) -eq $hSet) -and (Test-Path (Join-Path $bd 'data\stable\plugins.json')) -and (Test-Path (Join-Path $bd 'data\canary') -PathType Container)
+    } { 'code=' + $r.Code + ' ' + $r.Out }
+
+    # n8 (c) : data\ptb ne contient qu'un sous-dossier vide imbrique : ignore
+    $c = New-Case 'n8-nested-empty'
+    $res = New-Disc $c '1.0.9' 'injected'
+    $bd = Add-BdData $c
+    New-Item -ItemType Directory -Path (Join-Path $bd 'data\ptb\x\y\z') -Force | Out-Null
+    $r = Invoke-Uninstall $c
+    Check 'n) data\ptb avec seulement des sous-dossiers vides imbriques : ignore, code 0, betterdiscord.asar supprime' {
+        ($r.Code -eq 0) -and (-not (Test-Path (Join-Path $bd 'data\betterdiscord.asar'))) -and ($r.Out -notmatch 'reste a faire a la main')
+    } { 'code=' + $r.Code + ' ' + $r.Out }
+
+    # n9 (d) : un lien/jonction dans data\ compte par prudence (directement, ou imbrique dans un dossier de canal vide)
+    $c = New-Case 'n9-junction'
+    $res = New-Disc $c '1.0.9' 'injected'
+    $bd = Add-BdData $c
+    $hAsar = Hash-Of (Join-Path $bd 'data\betterdiscord.asar')
+    $decoy = Join-Path $c.Root 'decoy-n9'
+    Write-F (Join-Path $decoy 'garde.txt') 'x'
+    $lnk = Join-Path $bd 'data\development'
+    Remove-Item -LiteralPath $lnk -Force
+    $okJ = New-Junction $lnk $decoy
+    try {
+        if (-not $okJ) {
+            Skip 'n) jonction data\development : detectee par prudence, code 2, betterdiscord.asar conserve' 'mklink /J indisponible'
+        } else {
+            $r = Invoke-Uninstall $c
+            Check 'n) jonction data\development : detectee par prudence, code 2, betterdiscord.asar conserve (SHA256), cible intacte' {
+                ($r.Code -eq 2) -and ($r.Out -match 'data\\development') -and ((Hash-Of (Join-Path $bd 'data\betterdiscord.asar')) -eq $hAsar) -and (Test-Path (Join-Path $decoy 'garde.txt'))
+            } { 'code=' + $r.Code + ' ' + $r.Out }
+        }
+    } finally { Remove-Junction $lnk }
+    $c = New-Case 'n9b-junction-nested'
+    $res = New-Disc $c '1.0.9' 'injected'
+    $bd = Add-BdData $c
+    $hAsar = Hash-Of (Join-Path $bd 'data\betterdiscord.asar')
+    $decoy = Join-Path $c.Root 'decoy-n9b'
+    Write-F (Join-Path $decoy 'garde.txt') 'x'
+    New-Item -ItemType Directory -Path (Join-Path $bd 'data\ptb\sous') -Force | Out-Null
+    $lnk = Join-Path $bd 'data\ptb\sous\lien'
+    $okJ = New-Junction $lnk $decoy
+    try {
+        if (-not $okJ) {
+            Skip 'n) jonction imbriquee dans data\ptb : detectee par prudence' 'mklink /J indisponible'
+        } else {
+            $r = Invoke-Uninstall $c
+            Check 'n) jonction imbriquee dans data\ptb\sous : detectee par prudence, code 2, betterdiscord.asar conserve, cible intacte' {
+                ($r.Code -eq 2) -and ((Hash-Of (Join-Path $bd 'data\betterdiscord.asar')) -eq $hAsar) -and (Test-Path (Join-Path $decoy 'garde.txt'))
+            } { 'code=' + $r.Code + ' ' + $r.Out }
+        }
+    } finally { Remove-Junction $lnk }
 }
 
 # ---- o) jamais "deja dans son etat d'origine" quand il reste quelque chose ----
@@ -1077,6 +1143,7 @@ Run-Section 'u' 9 {
     Write-F (Join-Path $bdp 'data\betterdiscord.asar') 'asar'
     Write-F (Join-Path $bdp 'data\stable\settings.json') '{}'
     Write-F (Join-Path $bdp 'data\canary\settings.json') '{}'
+    New-Item -ItemType Directory -Path (Join-Path $bdp 'data\ptb\a\b'), (Join-Path $bdp 'data\development') -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $bdp 'plugins'), (Join-Path $bdp 'themes') -Force | Out-Null
     $an = Get-BdAnalysis $bdp @()
     Check 'u) Get-BdAnalysis : AsarPresent, StableExists (reglages), sous-dossier data\canary signale comme autre canal, eligible, pas d erreur ; aucune notion de fichier "a supprimer" autre que l asar' {

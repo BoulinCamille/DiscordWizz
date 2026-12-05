@@ -492,7 +492,7 @@ function Get-BdAnalysis([string]$BdRoot, [string[]]$IgnoreNames = @()) {
     # Analyse LECTURE SEULE de %APPDATA%\BetterDiscord. $IgnoreNames : fichiers de plugins\ a considerer
     # comme deja retires (Wizz). Eligible = aucun autre plugin / theme / element dans plugins\ et themes\.
     #   AsarPresent   : data\betterdiscord.asar existe (fichier ordinaire)
-    #   DataOtherDirs : sous-dossiers de data\ autres que "stable" (donnees d'autres canaux)
+    #   DataOtherDirs : sous-dossiers de data\ autres que "stable" contenant un fichier ou un lien (les dossiers de canal vides crees par BetterDiscord sont ignores)
     #   StableExists  : data\stable existe (les REGLAGES de l'utilisateur : jamais supprimes)
     #   EmptyOwnDirs  : nombre de dossiers plugins\, themes\, data\ vides (hors fichiers Wizz ignores)
     #   Error         : racine / data / data\stable lien ou illisible, data\betterdiscord.asar lien : on n'y touche pas
@@ -528,7 +528,18 @@ function Get-BdAnalysis([string]$BdRoot, [string[]]$IgnoreNames = @()) {
             [void]$others.Add($e.Rel)
             continue
         }
-        if (($k -match '^data\\[^\\]+$') -and $e.Dir -and ($k -ne 'data\stable')) { [void]$dataDirs.Add($e.Rel) }
+        if (($k -match '^data\\[^\\]+$') -and $e.Dir -and ($k -ne 'data\stable')) {
+            # BetterDiscord cree lui-meme data\canary, \ptb, \development (vides) : un dossier de canal ne compte
+            # que s'il contient au moins un FICHIER (recursif) ou un lien ; lui-meme lien = utilisation (prudence).
+            $used = [bool]$e.Reparse
+            if (-not $used) {
+                $pre = $k + '\'
+                foreach ($k2 in @($inv.Keys)) {
+                    if ($k2.StartsWith($pre) -and ((-not $inv[$k2].Dir) -or $inv[$k2].Reparse)) { $used = $true; break }
+                }
+            }
+            if ($used) { [void]$dataDirs.Add($e.Rel) }
+        }
     }
     foreach ($d in @('plugins', 'themes')) {
         if ($inv.ContainsKey($d) -and ((-not $inv[$d].Dir) -or $inv[$d].Reparse)) { [void]$others.Add($d + ' (lien ou element inattendu)') }

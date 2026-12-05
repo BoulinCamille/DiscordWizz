@@ -154,7 +154,10 @@ CE QU'IL NE RETIRE JAMAIS
   modules\discord_desktop_core-*\discord_desktop_core\index.js (installateur
   officiel de BetterDiscord) de chaque app-* de Discord, DiscordCanary,
   DiscordPTB et DiscordDevelopment, et liste les sous-dossiers de data\
-  autres que "stable" (autres canaux). Si l'un d'eux existe, il NE supprime
+  autres que "stable" (autres canaux) QUI CONTIENNENT AU MOINS UN FICHIER ou
+  un lien. Les dossiers de canal vides (data\canary, data\ptb, data\development),
+  que BetterDiscord cree lui-meme meme si tu n'as que Discord stable, sont
+  ignores (et laisses en place). Si l'un d'eux compte, il NE supprime
   PAS betterdiscord.asar et ne touche pas au dossier BetterDiscord ; le plan
   affiche ces detections et le resultat est "partiel" (code 2) ;
 - un fichier .asar (jamais supprime) ; un lien ou une jonction (jamais suivi :
