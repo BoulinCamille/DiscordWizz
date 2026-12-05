@@ -19,7 +19,8 @@ mkdirSync(dir, { recursive: true });
 copyFileSync(p("dist/Wizz.plugin.js"), join(dir, "Wizz.plugin.js"));
 // Contenu de l'archive : la fenetre (Wizz-Installateur.bat + Wizz-Installateur.vbs + wizz-installer-gui.ps1), les deux moteurs
 // (install-windows.ps1, uninstall-windows.ps1), les reperes console (install-windows.bat, desinstaller-windows.bat),
-// le script macOS et la notice. Seul install-mac.command est executable (755).
+// le lanceur macOS (Wizz-Mac.command + wizz-mac-install.sh + wizz-mac-uninstall.sh), le repli macOS
+// install-mac.command (simple copie du plugin) et la notice. Les .command et .sh sont executables (755).
 const installFiles = [
   "Wizz-Installateur.bat",
   "Wizz-Installateur.vbs",
@@ -28,24 +29,28 @@ const installFiles = [
   "install-windows.ps1",
   "desinstaller-windows.bat",
   "uninstall-windows.ps1",
+  "Wizz-Mac.command",
+  "wizz-mac-install.sh",
+  "wizz-mac-uninstall.sh",
   "install-mac.command",
   "LISEZ-MOI.txt",
 ];
+const isExec = (f) => f.endsWith(".command") || f.endsWith(".sh");
 for (const f of installFiles) {
   copyFileSync(p("install", f), join(dir, f));
-  chmodSync(join(dir, f), f === "install-mac.command" ? 0o755 : 0o644);
+  chmodSync(join(dir, f), isExec(f) ? 0o755 : 0o644);
 }
 chmodSync(join(dir, "Wizz.plugin.js"), 0o644);
 copyFileSync(p("dist/Wizz.plugin.js"), join(out, "Wizz.plugin.js"));
 console.log("Dossier prêt : release/Wizz-installateur/");
 console.log("Fichier seul : release/Wizz.plugin.js");
 
-// 3) Zip (zip -X conserve le mode 755 de install-mac.command)
+// 3) Zip (zip -X conserve le mode 755 des .command et .sh)
 const files = ["Wizz.plugin.js", ...installFiles];
 const probe = spawnSync("zip", ["-v"], { stdio: "ignore" });
 if (probe.error || probe.status !== 0) {
-  console.log("Commande `zip` indisponible : zippe à la main le CONTENU de release/Wizz-installateur/ (10 fichiers).");
-  console.log("Attention : sous Windows, le zip perd le bit exécutable de install-mac.command (voir LISEZ-MOI.txt).");
+  console.log("Commande `zip` indisponible : zippe à la main le CONTENU de release/Wizz-installateur/ (" + files.length + " fichiers).");
+  console.log("Attention : sous Windows, le zip perd le bit exécutable des .command et .sh (voir LISEZ-MOI.txt).");
 } else {
   execFileSync("zip", ["-X", "-q", "../Wizz-installateur.zip", ...files], { cwd: dir, stdio: "inherit" });
   console.log("Zip créé : release/Wizz-installateur.zip");

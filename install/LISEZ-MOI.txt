@@ -4,6 +4,10 @@ WIZZ - installation facile
 Wizz est un plugin BetterDiscord : quand un contact t'envoie [WIZZ] en message
 prive, Discord tremble et un son est joue.
 
+Deux systemes : Windows (fenetre Wizz-Installateur.bat) et macOS
+(Wizz-Mac.command, plus bas). Les deux installent BetterDiscord si besoin, puis
+Wizz, et savent tout desinstaller.
+
 Windows : la fenetre (moyen principal)
 --------------------------------------
 1) Dezippe TOUT le contenu de Wizz-installateur.zip dans un dossier (tous les
@@ -113,7 +117,10 @@ Que tu passes par la fenetre ou par install-windows.bat, le moteur fait ceci
    dossiers et de faux bdcli, jamais sur un vrai Discord ; un vrai bdcli peut
    faire autre chose que ce qui est suppose (dans ce cas, le script signale un
    ecart au lieu de deviner). Si le script est tue de force (fenetre fermee,
-   coupure de courant), la remise en etat ne peut pas avoir lieu.
+   coupure de courant), la remise en etat ne peut pas avoir lieu. En console,
+   Ctrl+C pendant l'installation Windows execute les blocs finally (Discord est
+   relance s'il tournait) mais PAS forcement la remise en etat (a confirmer sur
+   un vrai poste).
 
 3) Dans Discord : Parametres > Plugins > verifie que Wizz est actif (active-le
    sinon). Si le plugin n'apparait pas, recharge Discord avec Ctrl+R.
@@ -160,7 +167,8 @@ CE QU'IL NE RETIRE JAMAIS
   ignores (et laisses en place). Si l'un d'eux compte, il NE supprime
   PAS betterdiscord.asar et ne touche pas au dossier BetterDiscord ; le plan
   affiche ces detections et le resultat est "partiel" (code 2) ;
-- un fichier .asar (jamais supprime) ; un lien ou une jonction (jamais suivi :
+- un .asar de Discord (le fichier data\betterdiscord.asar de BetterDiscord, lui,
+  est retire) ; un lien ou une jonction (jamais suivi :
   rien n'est ecrit ni supprime a travers, y compris la racine BetterDiscord,
   data, data\stable et plugins.json) ; un dossier Discord dont l'etat est
   inconnu (app.asar ET betterdiscord.app.asar ensemble, dossier app sans
@@ -192,19 +200,239 @@ index.js et package.json ?) et le nom du fichier de reglages du plugin
 (Wizz.config.json) sont des HYPOTHESES non verifiees : en cas de doute, le
 desinstalleur ne touche a rien et te le dit.
 
-macOS
------
-1) Installe BetterDiscord depuis le site officiel, et uniquement la :
-   https://betterdiscord.app
-   Ferme Discord pendant l'installation de BetterDiscord, puis relance-le une fois.
+macOS : installation et desinstallation (Wizz-Mac.command)
+-----------------------------------------------------------
+Meme principe que sous Windows : un lanceur, deux moteurs, un retour a l'etat
+initial si l'installation de BetterDiscord echoue.
 
-2) Dezippe l'archive Wizz-installateur.zip et double-clique sur
-   install-mac.command. Le script copie Wizz.plugin.js dans le dossier des
-   plugins de BetterDiscord. Il ne modifie ni ne supprime rien d'autre. Si
-   BetterDiscord n'est pas installe, il te le dit et ne copie rien.
+1) Dezippe TOUT le contenu de Wizz-installateur.zip dans un dossier (tous les
+   fichiers doivent rester ensemble : Wizz-Mac.command, wizz-mac-install.sh,
+   wizz-mac-uninstall.sh et Wizz.plugin.js). Le dossier peut contenir espaces,
+   accents, parentheses ou "&".
 
-3) Recharge Discord (Cmd+R), puis va dans Reglages utilisateur > Plugins et
-   active Wizz.
+2) Double-clique sur Wizz-Mac.command. Une boite de dialogue te propose
+   "Annuler", "Desinstaller" ou "Installer", puis te demande une confirmation
+   explicite (la desinstallation montre d'abord son plan, en lecture seule, y
+   compris l'avertissement si d'autres plugins ou themes existent). Le moteur
+   travaille ensuite dans la fenetre du Terminal (son journal est aussi ecrit
+   dans le dossier temporaire : wizz-mac-install-*.log ou
+   wizz-mac-uninstall-*.log), puis une boite de dialogue donne le resultat :
+   "Termine", "Partiel" (avec la liste de ce qui reste a faire a la main) ou
+   "Echec" (avec le chemin du journal, qui s'ouvre). Si les boites de dialogue
+   ne marchent pas (osascript absent ou en erreur), le lanceur bascule tout seul
+   en mode texte dans le Terminal (menu 1/2/3, puis tape OUI pour desinstaller).
+
+   Si macOS refuse d'ouvrir Wizz-Mac.command (Gatekeeper) :
+   - macOS 14 (Sonoma) et avant : clic droit sur le fichier > Ouvrir > Ouvrir.
+   - macOS 15 (Sequoia) et apres : ce contournement par clic droit a ete
+     supprime. Essaie d'ouvrir le fichier une fois (il est refuse), puis va dans
+     Reglages Systeme > Confidentialite et securite, descends jusqu'au message
+     qui parle de Wizz-Mac.command et clique sur "Ouvrir quand meme".
+   - Sur toutes les versions, dans le Terminal : xattr -d com.apple.quarantine
+     <fichier> retire la quarantaine (voir plus bas).
+   Si le fichier n'est pas executable apres le
+   dezippage ("permission refusee" ou il s'ouvre dans un editeur), ouvre le
+   Terminal et tape (glisse le fichier dans la fenetre pour obtenir son chemin) :
+     chmod +x <fichier>
+     xattr -d com.apple.quarantine <fichier>
+   (fais la meme chose pour wizz-mac-install.sh et wizz-mac-uninstall.sh s'ils
+   sont refuses).
+
+3) Dans Discord : Parametres > Plugins > verifie que Wizz est actif (active-le
+   sinon). Si le plugin n'apparait pas, recharge Discord avec Cmd+R.
+
+macOS : ce que fait l'installation (wizz-mac-install.sh)
+--------------------------------------------------------
+- refuse de tourner en root, et prend un verrou exclusif (dossier
+  wizz-mac-installer.lock dans le dossier temporaire, partage avec le
+  desinstalleur : une seule operation a la fois, sinon "deja en cours" avec le
+  chemin du verrou). Le detenteur est reconnu a son numero de processus ET a sa
+  ligne de commande (elle doit contenir "wizz-mac") ; un verrou perime est repris
+  de facon atomique ; un dossier de verrou qui est un LIEN SYMBOLIQUE est refuse
+  (message explicite) ; un reste "...lock.stale.<pid>" du meme nom est supprime
+  avant la reprise, sinon la reprise est abandonnee proprement ;
+- n'ecrit jamais a travers un lien symbolique : Wizz.plugin.js (source ou
+  destination) en lien = refus avant toute fermeture de Discord ; plugins.json
+  en lien = pre-activation ignoree avec avertissement, rien n'est ecrit ;
+- cherche Discord stable : /Applications/Discord.app ou ~/Applications/Discord.app
+  (Canary, PTB et Development ne sont pas supportes) ;
+- si BetterDiscord est deja installe (Contents/Resources/app/index.js,
+  betterdiscord.app.asar et data/betterdiscord.asar non vide) : ne telecharge
+  rien et ne ferme pas Discord ;
+- sinon : TEST D'ECRITURE dans Contents/Resources AVANT de fermer Discord (voir
+  "Gestion des apps" plus bas), test reseau, telechargement de la CLI officielle
+  de BetterDiscord (bdcli v1.0.0, selon ton processeur arm64 ou x86_64) avec
+  curl, verification de son SHA256 AVANT extraction, memorisation de l'etat
+  (app.asar : taille + SHA256, betterdiscord.app.asar, dossier app, arbre
+  ~/Library/Application Support/BetterDiscord, et les index.js de
+  ~/Library/Application Support/discord*/*/modules/discord_desktop_core*/
+  discord_desktop_core/ : existence, taille, SHA256 ; si la lecture d'un dossier
+  echoue, l'etat n'est pas memorise et l'installation ne commence pas),
+  fermeture propre de Discord
+  s'il tourne (quit via osascript, puis kill en dernier recours, 15 s maximum,
+  uniquement les processus sous le Discord.app detecte), puis
+  "bdcli install --channel stable" (3 minutes maximum, sinon arrete). Ne ferme
+  pas la fenetre du Terminal pendant ce temps ;
+- verifie le resultat SUR DISQUE (et non le code de sortie de bdcli) : si bdcli
+  renvoie un code d'erreur mais que les fichiers sont la, c'est un succes avec
+  avertissement ;
+- copie Wizz.plugin.js dans ~/Library/Application Support/BetterDiscord/plugins
+  et verifie la copie (taille + SHA256) ;
+- si Discord est ferme a ce moment-la, ajoute Wizz a data/stable/plugins.json
+  (fusion sans rien ecraser ; fichier illisible : non modifie). La cle est
+  comparee de facon EXACTE (sensible a la casse, comme BetterDiscord) : une cle
+  "wizz" n'est pas "Wizz". Cette pre-activation n'a PAS ete verifiee sur un vrai
+  Discord : sinon, active Wizz a la main. DEPENDANCE : /usr/bin/perl (ou perl du
+  PATH) ; sans perl la pre-activation est ignoree avec le message "perl
+  introuvable: l'activation du plugin devra se faire a la main" (data/stable n'est
+  pas cree) ;
+- relance Discord (open -a) UNIQUEMENT s'il tournait au depart, meme apres un
+  echec. Si plusieurs Discord.app tournent, seul le PREMIER est relance (en
+  pratique une seule instance stable tourne).
+Seul ce script utilise Internet ; le plugin Wizz lui-meme reste sans reseau.
+
+macOS : retour a l'etat initial
+-------------------------------
+Si l'installation de BetterDiscord PLANTE (bdcli en erreur, delai depasse,
+fichiers absents apres coup, Discord qui ne se ferme pas), le script remet
+Discord dans l'etat memorise AVANT la tentative, PUIS relance Discord : il
+supprime Contents/Resources/app seulement s'il n'existait pas avant ; remet
+app.asar en place (en renommant betterdiscord.app.asar) seulement si app.asar
+existait avant, est absent maintenant et que taille + SHA256 correspondent ;
+ne retire de ~/Library/Application Support/BetterDiscord que ce que cette
+tentative a cree (jamais un plugin, un theme ou un reglage a toi) ; puis verifie
+le resultat contre l'etat memorise, index.js de desktop_core compris ("OK" ou
+la liste des ecarts avec la reparation manuelle).
+Le fichier data/betterdiscord.asar cree par la tentative n'est PAS supprime si
+une autre injection de BetterDiscord le mentionne (desktop_core de l'installateur
+officiel, autre Discord) : le script l'indique, donne la reparation manuelle et
+sort en code 1.
+INTERRUPTION (Ctrl+C, kill, fermeture du Terminal) : l'arbre de processus de
+bdcli est tue ; si la phase d'installation etait en cours, la meme remise a
+l'etat initial est faite (avec son rapport), PUIS Discord est relance (s'il
+tournait), PUIS le verrou est libere (codes de sortie 130, 143 ou 129). Un kill -9
+ou une coupure de courant ne laissent aucune chance de remise en etat.
+CTRL+C DANS LE LANCEUR : le terminal envoie SIGINT a tout le groupe (lanceur, moteur
+ET tee). tee (le journal) ignore donc INT et HUP et le lanceur pose un trap
+NON VIDE (jamais "trap '' INT" : le moteur heriterait d'un SIGINT ignore) : le
+rapport de remise en etat arrive dans le Terminal ET dans le journal, puis le
+lanceur affiche quand meme la boite de resultat ("Interrompu", code 130) et la
+pause finale.
+ETAT RESIDUEL APRES UN kill -9 (installateur) : bdcli renomme app.asar en
+betterdiscord.app.asar puis cree le dossier app ; tue de force entre les deux,
+Discord a son app.asar renomme SANS dossier app : il ne demarre PAS. Reparation :
+dans Contents/Resources de Discord.app, renomme betterdiscord.app.asar en app.asar
+(sans rien supprimer), puis relance Discord et l'installateur.
+Le dossier remis en etat est celui MEMORISE dans l'instantane : un second
+Discord.app apparu entre-temps dans l'autre dossier d'applications n'est ni
+controle ni touche.
+Il ne supprime JAMAIS un .asar de Discord (app.asar, betterdiscord.app.asar) ; le
+fichier data/betterdiscord.asar de BetterDiscord, lui, est retire s'il a ete cree
+par la tentative et si rien d'autre ne le reference.
+
+macOS : la permission "Gestion des apps"
+----------------------------------------
+Depuis macOS Ventura, modifier le contenu d'une application (ici
+Discord.app/Contents/Resources) demande la permission "Gestion des apps" pour
+l'application qui lance le script (en general Terminal). AUCUN script ne peut
+l'accorder a ta place. Si elle manque, le test d'ecriture echoue AVANT que
+Discord soit ferme et le script te l'explique : Reglages Systeme >
+Confidentialite et securite > Gestion des apps > autorise Terminal (bouton +
+si besoin), puis RELANCE le Terminal et Wizz-Mac.command. Discord n'a alors pas
+ete touche.
+Le meme echec peut avoir une autre cause : un Discord.app qui appartient a un
+autre compte ou a un administrateur (c'est lui qui l'a installe) et que ton
+compte ne peut pas modifier. Le message cite les deux causes ; dans le second
+cas, reinstalle Discord depuis discord.com avec ton propre compte.
+
+macOS : bdcli, notarisation et quarantaine
+------------------------------------------
+bdcli (BetterDiscord/cli v1.0.0) n'est PAS notarise par Apple. Le script le
+telecharge avec curl, qui n'ajoute pas l'attribut de quarantaine : Gatekeeper
+n'intervient donc pas. Le garde-fou est le SHA256 fige dans le script, verifie
+avant toute extraction ; un fichier different est refuse et rien n'est installe.
+
+macOS : desinstallation (wizz-mac-uninstall.sh)
+-----------------------------------------------
+Tout est retire d'un coup apres un PLAN en lecture seule et ta confirmation
+(boite de dialogue, ou "OUI" en mode texte). Le desinstalleur n'utilise ni
+Internet ni bdcli. Seul Discord.app stable est restaure (/Applications et
+~/Applications) : si Contents/Resources/app/index.js mentionne BetterDiscord,
+si betterdiscord.app.asar existe, si app.asar est absent et si le dossier app
+ne contient QUE index.js et package.json, il renomme le dossier app, le supprime,
+puis renomme betterdiscord.app.asar en app.asar (sans ecraser) et verifie.
+Il retire aussi plugins/Wizz.plugin.js (et Wizz.config.json s'il existe), la
+cle "Wizz" de data/stable/plugins.json (comparaison EXACTE, sensible a la casse :
+une cle "wizz" est un autre plugin et reste ; autres cles conservees ; sans perl
+le plan dit "impossible de verifier plugins.json (perl absent)" et la cle n'est
+pas retiree), puis
+data/betterdiscord.asar et les dossiers plugins, themes et data s'ils sont VIDES
+(jamais en recursif), SEULEMENT s'il ne reste aucun autre plugin ou theme, aucune
+version de Discord non restauree et aucune autre installation de BetterDiscord.
+
+INTERRUPTION (Ctrl+C, kill, fermeture du Terminal) : le desinstalleur sort avec le
+code 130 (Discord est relance s'il tournait, le verrou est libere). Pendant la
+restauration d'un Discord.app (entre le renommage du dossier app en
+app.wizz-old-XXXXXXXX et celui de betterdiscord.app.asar en app.asar : quelques
+millisecondes), INT, TERM et HUP sont MASQUES pour que la restauration aille au
+bout, puis les traps sont remis.
+ETAT RESIDUEL si le script est quand meme tue de force (kill -9, coupure de
+courant) a cet instant : Contents/Resources contient app.wizz-old-XXXXXXXX et
+betterdiscord.app.asar mais NI app.asar NI app : Discord ne demarre pas.
+Reparation : renomme betterdiscord.app.asar en app.asar (sans rien supprimer),
+supprime le dossier app.wizz-old-XXXXXXXX (jamais un .asar), puis relance
+Discord. Relance, le desinstalleur classe ce cas "etat inconnu" et cite le
+dossier app.wizz-old-* dans son message. Si plusieurs Discord.app tournent, seul
+le premier est relance a la fin.
+
+CE QU'IL NE RETIRE JAMAIS : tes reglages BetterDiscord (data/stable/*.json) ;
+tes autres plugins et themes ; un .asar de Discord (il renomme, il ne supprime
+pas ; seul data/betterdiscord.asar de BetterDiscord est supprime) ; quoi que ce
+soit a travers un lien symbolique ; un Discord.app dont l'etat est inconnu (il le signale avec la
+reparation manuelle) ; les AUTRES installations de BetterDiscord : il cherche
+(lecture seule) "betterdiscord" dans Contents/Resources/app/index.js et
+app.asar de Discord Canary, Discord PTB et Discord Development, dans
+~/Library/Application Support/discord*/*/modules/discord_desktop_core*/
+discord_desktop_core/index.js (installateur officiel), et liste les sous-dossiers
+de data/ autres que "stable" qui contiennent au moins un fichier (les dossiers
+de canal vides crees par BetterDiscord sont ignores). Si l'un d'eux compte,
+betterdiscord.asar et le dossier BetterDiscord sont conserves et le resultat
+est "partiel" (code 2).
+
+macOS : codes de sortie
+-----------------------
+- 0 : succes (ou "Rien a desinstaller" si tout est deja propre) ;
+- 1 : echec (reparation manuelle affichee), annulation, ou refus (verrou deja
+  pris, root, systeme non macOS) ;
+- 2 : desinstallation PARTIELLE (rien d'irreparable, mais BetterDiscord peut
+  rester actif quelque part) ; la liste de ce qui reste a faire est affichee.
+
+macOS : repli simple (install-mac.command)
+------------------------------------------
+install-mac.command reste dans l'archive comme repli : il copie seulement
+Wizz.plugin.js dans le dossier des plugins de BetterDiscord (que tu dois avoir
+installe toi-meme depuis https://betterdiscord.app), sans jamais fermer Discord
+ni installer ou desinstaller quoi que ce soit.
+
+macOS : HONNETETE
+-----------------
+Dernier resultat observe du harnais (node test/mac.test.mjs, sous Linux/WSL) :
+409 assertions reussies, 0 echec, 1 SKIP sur 410 declarees. Le SKIP est
+shellcheck, non installe sur cette machine : il n'a donc PAS ete execute. Ces
+chiffres ne decrivent que le harnais.
+Tout le code macOS a ete teste uniquement sur des arborescences factices sous
+Linux, jamais sur un vrai Mac (avec de faux Discord.app, de faux bdcli et des
+espions pour osascript, open, curl, tar, ps et kill). Il n'a JAMAIS tourne sur un vrai Mac, jamais avec
+le vrai bdcli macOS, jamais avec un vrai Discord. Les boites de dialogue
+osascript n'ont jamais ete vues a l'oeil. Hypotheses NON verifiees : ce que fait
+reellement bdcli sur macOS (contenu de Contents/Resources/app : index.js et
+package.json ?), le comportement de "open -a", les noms et chemins des processus
+Discord, la permission "Gestion des apps" sous macOS 15 et 26, et le
+fonctionnement sous bash 3.2 (celui de macOS) : le code evite les fonctions
+plus recentes mais n'a pas ete execute avec bash 3.2 (en particulier
+"for arg in "$@"" sous set -u : A VERIFIER sur un vrai Mac). Le programme depend
+de /usr/bin/perl (plugins.json, vrai $HOME) : sans perl, la pre-activation et le
+retrait de plugins.json sont ignores avec un message.
 
 Si ca bloque
 ------------
@@ -249,16 +477,16 @@ Windows - l'installation echoue
   - Ecriture refusee : verifie les droits et ton antivirus.
   Au pire, utilise l'installation manuelle ci-dessous.
 
-macOS - Gatekeeper
-  Si le Mac refuse d'ouvrir le script : clic droit sur install-mac.command,
-  puis Ouvrir, puis Ouvrir a nouveau dans la fenetre qui s'affiche.
-  Si le fichier n'est pas executable apres le dezippage (message "permission
-  refusee" ou il s'ouvre dans un editeur), ouvre le Terminal et tape, en
-  remplacant le chemin par celui du fichier (tu peux glisser le fichier dans
-  la fenetre du Terminal) :
-    chmod +x <fichier>
-    xattr -d com.apple.quarantine <fichier>
-  puis double-clique de nouveau, ou lance-le depuis le Terminal.
+macOS - Gatekeeper, "Gestion des apps", journal
+  Voir "macOS : installation et desinstallation" plus haut : macOS 14 et avant,
+  clic droit sur Wizz-Mac.command > Ouvrir ; macOS 15 et apres, Reglages Systeme
+  > Confidentialite et securite > "Ouvrir quand meme" (le clic droit ne suffit
+  plus) ; chmod +x et xattr -d com.apple.quarantine si le fichier n'est pas
+  executable. Si une installation echoue, la boite de
+  dialogue donne le chemin du journal (wizz-mac-*.log dans le dossier
+  temporaire) ; si le message parle de la permission "Gestion des apps",
+  autorise Terminal dans Reglages Systeme > Confidentialite et securite >
+  Gestion des apps, relance le Terminal puis relance Wizz-Mac.command.
 
 macOS - l'installateur BetterDiscord v2 affiche "Not Found" pour Discord
   Voir la section "Depannage macOS" du fichier README.md du projet
