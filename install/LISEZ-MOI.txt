@@ -4,33 +4,247 @@ WIZZ - installation facile
 Wizz est un plugin BetterDiscord : quand un contact t'envoie [WIZZ] en message
 prive, Discord tremble et un son est joue.
 
-1) Installe BetterDiscord
-   Telecharge l'installateur sur le site officiel, et uniquement la :
+Windows : la fenetre (moyen principal)
+--------------------------------------
+1) Dezippe TOUT le contenu de Wizz-installateur.zip dans un dossier (tous les
+   fichiers doivent rester ensemble : Wizz-Installateur.bat,
+   Wizz-Installateur.vbs, wizz-installer-gui.ps1, install-windows.ps1, uninstall-windows.ps1 et
+   Wizz.plugin.js).
+
+2) Double-clique sur Wizz-Installateur.bat (PAS en "administrateur"). Une
+   fenetre "Wizz - Installateur" s'ouvre avec deux boutons :
+   - "Installer Wizz" : installe BetterDiscord si besoin puis le plugin Wizz
+     (details de l'installation plus bas) ;
+   - "Desinstaller (Wizz + BetterDiscord)" : retire tout d'un coup (voir
+     "Desinstallation" plus bas).
+   Les textes de la fenetre portent des accents ; la sortie des moteurs
+   affichee dans le journal reste volontairement sans accents.
+   Avant chaque action, la fenetre te demande confirmation (Discord sera ferme
+   puis relance s'il tourne). Le journal affiche ce qui se passe ; la barre de
+   progression defile tant que ca travaille ; a la fin : "Termine" en vert,
+   "Partiel (voir le journal)" en orange (desinstallation partielle : la liste
+   de ce qui reste a faire a la main s'affiche) ou "Echec (voir le journal)"
+   en rouge. Une seule operation a la fois : si une autre installation ou
+   desinstallation (autre fenetre, autre script) est deja en cours, la fenetre
+   refuse de lancer la tienne ("Une installation ou desinstallation est deja en
+   cours"). Tu ne peux pas fermer la fenetre pendant
+   l'operation (le bouton Fermer est grise et la croix est refusee).
+
+   La console PowerShell ne doit PAS rester ouverte : Wizz-Installateur.bat
+   appelle Wizz-Installateur.vbs, qui lance PowerShell avec une fenetre cachee
+   (Windows Terminal ignore l'option -WindowStyle Hidden, d'ou ce lanceur). Tu
+   peux aussi double-cliquer directement sur Wizz-Installateur.vbs. Si wscript
+   ou le .vbs manque, le .bat utilise un repli (PowerShell intermediaire +
+   CreateNoWindow). Le .bat lui-meme affiche sa propre petite console une
+   fraction de seconde (inevitable pour un .bat). Si la fenetre ne peut pas
+   demarrer, une boite de dialogue explique pourquoi et le detail est ecrit
+   dans %TEMP%\wizz-gui-erreur.log.
+   Le dossier peut contenir espaces, accents, parentheses ou "&".
+
+   ATTENTION - honnetete : l'installation Windows a ete essayee UNE fois sur
+   un vrai PC Windows. Le desinstalleur et la fenetre n'ont PAS encore ete
+   essayes sur un vrai Discord. Les tests de la fenetre se font sur des
+   arborescences factices, sans afficher de fenetre. Ce qui a ete mesure
+   automatiquement (processus et fenetres visibles, Windows 11 + Windows
+   Terminal) : la fenetre "Wizz - Installateur" s'affiche et repond, et plus
+   aucune fenetre de console PowerShell ne reste visible avec le .vbs ou le
+   repli du .bat. Ce que personne n'a verifie A L'OEIL : le rendu exact de la
+   fenetre (accents, mise en page), un eventuel clignotement tres bref, et
+   les boutons (aucun clic n'a ete fait). Garde ce point en tete.
+
+Windows : repli en console
+--------------------------
+Si la fenetre ne s'ouvre pas, double-clique sur install-windows.bat (installer)
+ou sur desinstaller-windows.bat (desinstaller) : ce sont les memes moteurs, en
+mode console, avec les memes garde-fous. En console, le desinstalleur affiche
+d'abord son plan puis te demande de TAPER "OUI" (puis Entree) : tout autre
+texte annule sans rien modifier (code 1). Il n'y a pas de confirmation de ce
+genre pour l'installation. Dans les deux cas, un seul programme Wizz a la fois
+(mutex "Local\Wizz-Installer") : s'il y en a deja un en cours, le second
+s'arrete avec "Une installation ou desinstallation est deja en cours" (code 1)
+sans rien modifier.
+
+Windows : installation (install-windows.ps1)
+--------------------------------------------
+Que tu passes par la fenetre ou par install-windows.bat, le moteur fait ceci
+(il refuse de tourner en administrateur) :
+   - trouve ton Discord (version "stable" installee depuis discord.com ;
+     la version du Microsoft Store n'est pas supportee) ;
+   - si BetterDiscord n'est pas installe : verifie ta connexion, TELECHARGE
+     la CLI officielle de BetterDiscord (bdcli v1.0.0) depuis GitHub, verifie
+     son empreinte SHA256 avant de l'utiliser, FERME Discord (s'il tourne),
+     installe BetterDiscord (3 minutes maximum, sinon il est arrete), puis
+     RELANCE Discord UNIQUEMENT s'il tournait au depart. Ne ferme pas la
+     fenetre du script pendant ce temps : si tu la fermes de force, Discord
+     ne sera PAS relance (lance-le alors a la main) ;
+   - si BetterDiscord est deja installe : ne telecharge rien et ne ferme pas
+     Discord ;
+   - copie Wizz.plugin.js dans %appdata%\BetterDiscord\plugins et verifie la
+     copie (taille + SHA256) ;
+   - si Discord est ferme a ce moment-la, ajoute Wizz a la liste des plugins
+     actifs (fichier data\stable\plugins.json, fusion sans rien ecraser).
+     Cette pre-activation n'a PAS ete verifiee sur un vrai Discord : si Wizz
+     n'est pas actif, active-le a la main (etape 3).
+   Seul le script d'installation utilise Internet : le plugin Wizz lui-meme
+   reste sans aucun acces reseau.
+
+   Si l'installation de BetterDiscord PLANTE (bdcli en erreur, delai depasse,
+   fichiers absents apres coup, Discord qui ne se ferme pas), le script remet
+   Discord dans l'etat ou il etait AVANT la tentative, PUIS relance Discord
+   (s'il tournait). Avant de toucher a quoi que ce soit, il memorise l'etat :
+   app.asar (taille + SHA256), betterdiscord.app.asar, dossier resources\app,
+   et ton dossier %appdata%\BetterDiscord. En cas d'echec il :
+   - supprime resources\app SEULEMENT s'il n'existait pas avant ;
+   - remet app.asar en place (en renommant betterdiscord.app.asar) si bdcli
+     l'avait renomme, apres avoir verifie que le contenu est identique ;
+   - supprime le dossier %appdata%\BetterDiscord SEULEMENT s'il n'existait pas
+     avant ET s'il ne contient que ce que bdcli cree (data\betterdiscord.asar,
+     data\stable\*.json, dossiers vides) ; sinon il le laisse et te previent ;
+     s'il existait, il ne retire que ce que bdcli a ajoute (jamais un plugin,
+     un theme, plugins.json ou un autre fichier a toi) ;
+   - verifie ensuite le resultat contre l'etat memorise et affiche "OK" ou
+     les ecarts avec la reparation manuelle precise.
+   Il ne supprime JAMAIS app.asar ni betterdiscord.app.asar, et si l'etat
+   constate ne ressemble a rien de connu il ne fait rien et te le dit. Aucune
+   remise en etat si BetterDiscord a ete installe correctement et que seule la
+   copie du plugin ou la pre-activation echoue (BetterDiscord est alors bien
+   en place), ni quand BetterDiscord etait deja installe.
+   HONNETETE : cette remise en etat n'a ete verifiee que sur des faux
+   dossiers et de faux bdcli, jamais sur un vrai Discord ; un vrai bdcli peut
+   faire autre chose que ce qui est suppose (dans ce cas, le script signale un
+   ecart au lieu de deviner). Si le script est tue de force (fenetre fermee,
+   coupure de courant), la remise en etat ne peut pas avoir lieu.
+
+3) Dans Discord : Parametres > Plugins > verifie que Wizz est actif (active-le
+   sinon). Si le plugin n'apparait pas, recharge Discord avec Ctrl+R.
+
+Windows : desinstallation (uninstall-windows.ps1)
+-------------------------------------------------
+Bouton "Desinstaller (Wizz + BetterDiscord)" ou desinstaller-windows.bat. Tout
+est retire d'un coup, sans menu, apres un PLAN en lecture seule (affiche, puis
+confirmation : dans la fenetre, ou en console en tapant OUI). Le desinstalleur
+n'utilise ni Internet ni bdcli. Il examine TOUS les dossiers app-* de Discord
+(un Discord mis a jour en a plusieurs) puis :
+- pour chaque app-* ou BetterDiscord est injecte (resources\app\index.js qui
+  mentionne BetterDiscord, betterdiscord.app.asar present, app.asar absent, et
+  dossier app qui ne contient QUE index.js et package.json) : supprime le
+  dossier resources\app, puis renomme betterdiscord.app.asar en app.asar (sans
+  ecraser), et verifie le resultat (app.asar present, meme taille, dossier app
+  disparu) ;
+- supprime le plugin Wizz (plugins\Wizz.plugin.js, et son fichier de reglages
+  Wizz.config.json seulement s'il existe) ;
+- retire la cle "Wizz" de data\stable\plugins.json en gardant toutes les
+  autres cles (fichier illisible ou lien : il n'est pas touche, tu es
+  prevenu) ;
+- supprime data\betterdiscord.asar (le moteur de BetterDiscord) puis les
+  dossiers plugins\ et themes\ s'ils sont VIDES (jamais en recursif), et la
+  racine BetterDiscord seulement si elle est devenue entierement vide.
+
+CE QU'IL NE RETIRE JAMAIS
+- tes REGLAGES BetterDiscord (data\stable\settings.json, misc.json, etc.,
+  ecrits par BetterDiscord lui-meme) : ils restent en place et le bilan dit
+  ou ("Tes reglages BetterDiscord sont conserves dans <chemin>") ; le dossier
+  %appdata%\BetterDiscord n'est donc en general PAS supprime ;
+- tes autres plugins et themes : s'il en reste, il ne touche a rien dans
+  le dossier BetterDiscord, pas meme betterdiscord.asar, et te dit ou ils
+  sont ("Tes autres plugins et themes sont conserves dans <chemin>") ;
+- les AUTRES installations de BetterDiscord. Avant tout nettoyage de donnees
+  BetterDiscord, il cherche (lecture seule) "betterdiscord" dans
+  resources\app\index.js et dans
+  modules\discord_desktop_core-*\discord_desktop_core\index.js (installateur
+  officiel de BetterDiscord) de chaque app-* de Discord, DiscordCanary,
+  DiscordPTB et DiscordDevelopment, et liste les sous-dossiers de data\
+  autres que "stable" (autres canaux). Si l'un d'eux existe, il NE supprime
+  PAS betterdiscord.asar et ne touche pas au dossier BetterDiscord ; le plan
+  affiche ces detections et le resultat est "partiel" (code 2) ;
+- un fichier .asar (jamais supprime) ; un lien ou une jonction (jamais suivi :
+  rien n'est ecrit ni supprime a travers, y compris la racine BetterDiscord,
+  data, data\stable et plugins.json) ; un dossier Discord dont l'etat est
+  inconnu (app.asar ET betterdiscord.app.asar ensemble, dossier app sans
+  marque BetterDiscord ou contenant autre chose que index.js et package.json,
+  etc.) : il le signale avec la reparation manuelle, sans rien modifier.
+
+CODES DE SORTIE ET RESULTAT
+- 0 : succes (ou "Rien a desinstaller" si tout est deja propre). Relancer le
+  desinstalleur apres un succes affiche "Rien a desinstaller".
+- 1 : echec (reparation manuelle exacte affichee, chemins complets), annulation
+  en console, ou refus (mutex deja pris, administrateur, mode test invalide).
+- 2 : desinstallation PARTIELLE : rien d'irreparable, mais BetterDiscord peut
+  rester actif quelque part (version de Discord a l'etat inconnu, autre canal,
+  installateur officiel). Le message "Desinstallation partielle: ... reste a
+  faire a la main :" liste ce qui reste. Meme quand il n'y a plus rien d'autre
+  a faire, un etat inconnu n'est JAMAIS presente comme "deja dans son etat
+  d'origine".
+Discord est ferme pendant l'operation (15 s maximum pour qu'il se ferme, sinon
+rien n'est modifie) puis relance s'il tournait, meme en cas d'echec. Il refuse
+de tourner en administrateur. En cas d'echec au milieu, le bilan donne la
+reparation manuelle exacte, par exemple : "Dans <dossier> renomme
+betterdiscord.app.asar en app.asar (sans rien supprimer)".
+HONNETETE : le desinstalleur et la fenetre n'ont JAMAIS ete essayes sur un vrai
+Discord (aucun clic sur les boutons n'a ete fait avec les vrais moteurs). Les
+tests de la fenetre portent sur des arborescences factices ; l'affichage de la
+fenetre et l'absence de console visible n'ont ete verifies que par mesure
+automatique des processus, pas a l'oeil. Ce que fait reellement bdcli (contenu exact de resources\app :
+index.js et package.json ?) et le nom du fichier de reglages du plugin
+(Wizz.config.json) sont des HYPOTHESES non verifiees : en cas de doute, le
+desinstalleur ne touche a rien et te le dit.
+
+macOS
+-----
+1) Installe BetterDiscord depuis le site officiel, et uniquement la :
    https://betterdiscord.app
    Ferme Discord pendant l'installation de BetterDiscord, puis relance-le une fois.
 
-2) Dezippe l'archive Wizz-installateur.zip
-   Dezippe TOUT le contenu dans un dossier : le script doit rester a cote de
-   Wizz.plugin.js.
+2) Dezippe l'archive Wizz-installateur.zip et double-clique sur
+   install-mac.command. Le script copie Wizz.plugin.js dans le dossier des
+   plugins de BetterDiscord. Il ne modifie ni ne supprime rien d'autre. Si
+   BetterDiscord n'est pas installe, il te le dit et ne copie rien.
 
-3) Double-clique sur le script de ton systeme
-   - Windows : install-windows.bat
-   - macOS   : install-mac.command
-   Le script copie Wizz.plugin.js dans le dossier des plugins de BetterDiscord.
-   Il ne modifie ni ne supprime rien d'autre. Si BetterDiscord n'est pas
-   installe, il te le dit et ne copie rien.
-
-4) Active Wizz
-   Recharge Discord (Ctrl+R sous Windows, Cmd+R sous Mac), puis va dans
-   Reglages utilisateur > Plugins et active Wizz.
+3) Recharge Discord (Cmd+R), puis va dans Reglages utilisateur > Plugins et
+   active Wizz.
 
 Si ca bloque
 ------------
 Windows - SmartScreen
   Si Windows affiche "Windows a protege votre PC", clique sur
   "Informations complementaires", puis sur "Executer quand meme".
-  (Le fichier .bat est un simple texte : tu peux l'ouvrir avec le Bloc-notes
-  pour verifier ce qu'il fait.)
+  (Les fichiers .bat et .ps1 sont du simple texte : tu peux les ouvrir avec le
+  Bloc-notes pour verifier ce qu'ils font.)
+
+Windows - la fenetre ne s'ouvre pas
+  Verifie que tous les fichiers du zip sont dans le MEME dossier et dezippes
+  (pas depuis l'apercu du zip), puis utilise le repli console :
+  install-windows.bat ou desinstaller-windows.bat. Si une boite de dialogue
+  parle d'un echec au demarrage, le detail est dans %TEMP%\wizz-gui-erreur.log.
+
+Windows - l'installation echoue
+  Le script affiche la cause et, si besoin, le chemin d'un journal.
+  - "Discord ne s'est pas ferme en 15 s" (message du script) ou "did not exit"
+    (message de bdcli) : ferme Discord depuis la zone de notification (clic
+    droit sur l'icone > Quitter), puis relance.
+  - "bdcli ne s'est pas termine dans le delai de 180 s" : l'installation a ete
+    arretee ; ferme Discord completement, puis relance le script.
+  - Echec de l'installation : le script affiche "Installation echouee: remise
+    de Discord dans son etat initial...", remet tout en l'etat, puis affiche
+    "Verification de l'etat restaure : OK". S'il affiche "ECART", il liste ce
+    qui differe et la reparation manuelle a faire, par exemple :
+      * ...\Discord\app-X\resources\app (cree par la tentative) encore la :
+        supprime ce dossier a la main (jamais app.asar), puis relance Discord ;
+      * app.asar a disparu et betterdiscord.app.asar est la : renomme
+        betterdiscord.app.asar en app.asar (dans le meme dossier), sans rien
+        supprimer ; sinon reinstalle Discord depuis discord.com (ton dossier
+        BetterDiscord est conserve) ;
+      * dossier %appdata%\BetterDiscord cree par la tentative mais laisse parce
+        qu'il contient des fichiers a toi : garde ce que tu veux, supprime le
+        reste a la main.
+    Si resources\app existait deja avant et que Discord ne demarre plus
+    correctement, supprime toi-meme ce dossier (jamais app.asar), puis relance
+    Discord.
+  - "Ce script est lance en administrateur" : relance par un double-clic normal.
+  - Pas de connexion : reessaie une fois connecte.
+  - Discord ne s'est pas relance : lance-le a la main.
+  - Ecriture refusee : verifie les droits et ton antivirus.
+  Au pire, utilise l'installation manuelle ci-dessous.
 
 macOS - Gatekeeper
   Si le Mac refuse d'ouvrir le script : clic droit sur install-mac.command,
